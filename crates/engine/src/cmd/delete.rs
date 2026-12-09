@@ -1408,8 +1408,25 @@ mod tests {
         let count = |s: &Session| s.model.state().sketch(sk).unwrap().sketch.curves.len();
         assert_eq!(count(&s), 8);
         run(&mut s, "selection.delete", json!({"items": [{"type": "profile", "sketch": sk, "index": index}]}));
-        // The left and bottom sides of the first rectangle bound only that region.
+        // The left and bottom sides of the first rectangle bound only that region: they go, and
+        // every other line stays, the second rectangle's four sides among them.
         assert_eq!(count(&s), 6, "the lines shared with the overlap stay");
+        let st = s.model.state();
+        let sk_after = st.sketch(sk).unwrap();
+        let ends = |c: &solidcraft_sketch::Curve| {
+            c.kind.ends().map(|(p, q)| (sk_after.sketch.point(p).unwrap(), sk_after.sketch.point(q).unwrap())).unwrap()
+        };
+        let on = |c: &solidcraft_sketch::Curve, f: &dyn Fn(Vec2) -> bool| {
+            let (a, b) = ends(c);
+            f(a) && f(b)
+        };
+        let lines = &sk_after.sketch.curves;
+        assert!(!lines.iter().any(|c| on(c, &|p| p.x.abs() < 1e-9)), "the first rectangle's left side went");
+        assert!(!lines.iter().any(|c| on(c, &|p| p.y.abs() < 1e-9)), "the first rectangle's bottom side went");
+        for (name, f) in [("top", (|p: Vec2| (p.y - 20.0).abs() < 1e-9) as fn(Vec2) -> bool), ("right", |p: Vec2| (p.x - 40.0).abs() < 1e-9)] {
+            assert!(lines.iter().any(|c| on(c, &f)), "the first rectangle's {name} side stays, shared with the overlap");
+        }
+        drop(st);
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(count(&s), 8);
     }
