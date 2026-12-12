@@ -25223,13 +25223,16 @@ fn with_named_face_points(doc: &Document, vals: &BTreeMap<String, Value>, state:
         };
         // A hole's start face named on two bodies at its point (a cut that keeps its tool, #25379):
         // the one the hole's axis enters.
-        // An extrude's To or From face named on two bodies at its point, on one plane (the cut face
-        // both halves of a split keep, #31138): either stands for where the extrude ends.
+        // An extrude's To or From face, or a revolve's To face, named on two bodies at its point, on
+        // one plane (the cut face both halves of a split keep, #31138): either stands for where the
+        // extrude ends, and the point on it for where the revolve turns to.
         let hit = match (hit, k, hole_axis) {
             (None, 0, Some(axis)) if matches!(f.kind, FeatureKind::Hole { .. }) => crate::name_lookup::hole_entry_face(input, n, from, axis),
-            // Or the edit moved that face off the point (#31231): the one still under it.
-            (None, ..) if matches!(f.kind, FeatureKind::Extrude { .. }) => {
-                crate::name_lookup::coplanar_level_face(input, n, from).or_else(|| crate::name_lookup::face_moved_along_normal(input, n, from))
+            (None, ..) if matches!(f.kind, FeatureKind::Extrude { .. } | FeatureKind::Revolve { .. }) => {
+                // Or, for an extrude, the edit moved that face off the point (#31231): the one still under it.
+                crate::name_lookup::coplanar_level_face(input, n, from).or_else(|| {
+                    if matches!(f.kind, FeatureKind::Extrude { .. }) { crate::name_lookup::face_moved_along_normal(input, n, from) } else { None }
+                })
             }
             (hit, ..) => hit,
         };
