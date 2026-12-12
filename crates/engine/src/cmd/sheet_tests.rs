@@ -14033,3 +14033,23 @@ fn redefining_a_rolled_back_unfold_does_not_move_its_fixed_point_to_another_shee
     run(&mut s, "timeline.roll_to", json!({"position": second}));
     run(&mut s, "timeline.redefine", json!({"feature": "Flat", "command": "sheet.unfold", "params": {"body": "Hat"}}));
 }
+
+/// #31196: a design 0.62.0 saved with an outward return reaching the wall beside opens as it was
+/// saved and says it came out differently; Undo shows the rebuilt one, the gap off that wall.
+#[test]
+fn a_saved_outward_return_opens_as_saved_and_says_it_rebuilds_differently() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("outward-return.sc");
+    std::fs::write(&path, include_bytes!("../tests/fixtures/sheet-outward-return-0.62.0.sc")).unwrap();
+    let mut s = Session::default();
+    let opened = run(&mut s, "doc.open", json!({"path": path.to_string_lossy()}));
+    assert!(opened.to_string().contains("came out differently"), "{opened}");
+    // 0.2 mm past the neighbouring wall's inner face (x = 2), in the outward return.
+    let in_return = |s: &mut Session| {
+        let got = run(s, "inspect.classify_points", json!({"body": "Body1", "points": [[2.2, -5, 24]]}));
+        got["results"][0]["class"].as_str().unwrap_or_default().to_string()
+    };
+    assert_eq!(in_return(&mut s), "inside", "kept as it was saved");
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(in_return(&mut s), "outside", "rebuilt, it keeps the gap");
+}
