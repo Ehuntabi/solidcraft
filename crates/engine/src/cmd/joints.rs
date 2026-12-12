@@ -890,6 +890,13 @@ fn picked_placement(s: &Session, v: &Value, world: Option<Vec3>, cmd: &str) -> R
             super::component::occurrence_path(s, v, id, cmd).map(Some)
         }
         (None, None, Some(world)) => placement_at(s, world).map(Some).ok_or_else(|| bad(cmd, "no body there")),
+        // A part given by its occurrence alone, with a pick on a later copy of the sub-assembly
+        // it is in (#31387): that copy's placement, so the pick is read in the part's own frame
+        // and not in its first placement's.
+        (None, Some(occurrence), Some(world)) => {
+            let id = occurrence_id(s, Some(occurrence), cmd)?;
+            Ok(placement_at(s, world).filter(|path| path.last() == Some(&id)))
+        }
         (None, ..) => Ok(None),
     }
 }
