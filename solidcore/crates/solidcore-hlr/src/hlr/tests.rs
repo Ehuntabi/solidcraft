@@ -8703,3 +8703,50 @@ fn an_edge_on_lines_visible_run_wins_over_what_lies_under_it() {
         [(v, -5., 5.)],
     );
 }
+
+/// #31049: the cube [0, 10]³ seen along (−1, −1, −0.5). The back upright edge x = y = 0 falls on
+/// screen on the front one, x = y = 10, for its lower half, where its rays leave the cube
+/// exactly through that front edge: they run inside the cube first, so the whole back edge is
+/// hidden, not undecided where the front edge lies over it. The front and side edges stay
+/// visible.
+#[test]
+fn a_hidden_edge_under_a_visible_edge_is_hidden() {
+    let cube = cuboid([0.; 3], [10.; 3]);
+    let def = prepare(&cube, &Options::default()).unwrap();
+    let view = View::new(Vec3::new(-1., -1., -0.5), Vec3::new(0., 0., 1.)).unwrap();
+    let d = hidden_lines(
+        &[def],
+        &[identity(0, [0.; 3])],
+        &view,
+        &Options::default(),
+        &never,
+    )
+    .unwrap();
+    let mut upright = 0;
+    for (e, edge) in cube.shells[0].edges.iter().enumerate() {
+        let Curve::Line { start, end } = edge.curve else {
+            continue;
+        };
+        if start[0] != end[0] || start[1] != end[1] {
+            continue;
+        }
+        upright += 1;
+        let want = if start[0] == 0. && start[1] == 0. {
+            Visibility::Hidden
+        } else {
+            Visibility::Visible
+        };
+        let got: Vec<Visibility> = edge_line(&d, 0, e)
+            .pieces
+            .iter()
+            .map(|p| p.visibility)
+            .collect();
+        assert!(
+            !got.is_empty() && got.iter().all(|v| *v == want),
+            "upright edge at ({}, {}): {got:?}",
+            start[0],
+            start[1]
+        );
+    }
+    assert_eq!(upright, 4);
+}
