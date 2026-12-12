@@ -890,13 +890,6 @@ fn picked_placement(s: &Session, v: &Value, world: Option<Vec3>, cmd: &str) -> R
             super::component::occurrence_path(s, v, id, cmd).map(Some)
         }
         (None, None, Some(world)) => placement_at(s, world).map(Some).ok_or_else(|| bad(cmd, "no body there")),
-        // A part given by its occurrence alone, with a pick on a later copy of the sub-assembly
-        // it is in (#31387): that copy's placement, so the pick is read in the part's own frame
-        // and not in its first placement's.
-        (None, Some(occurrence), Some(world)) => {
-            let id = occurrence_id(s, Some(occurrence), cmd)?;
-            Ok(placement_at(s, world).filter(|path| path.last() == Some(&id)))
-        }
         (None, ..) => Ok(None),
     }
 }
@@ -1369,7 +1362,20 @@ fn read_origin_param(s: &Session, v: Option<&Value>, cmd: &str, allow_opposite_c
     let world = world.or_else(|| v.get("frame").and_then(|f| f.get("origin")).and_then(vec3));
     // A between-faces origin is placed by its first face's point.
     let world = world.or_else(|| faces.map(|[at, _]| at));
-    let Some(path) = picked_placement(s, v, world, cmd)? else { return origin_on_part(s, v, cmd, allow_opposite_circle_axis) };
+    let Some(path) = picked_placement(s, v, world, cmd)? else {
+        // A part given by its occurrence alone, with a pick on a later copy of the sub-assembly
+        // it is in (#31387): the pick is read where the part's first placement has it, and the
+        // origin stays on the part.
+        if let (Some(named), Some(world)) = (v.get("occurrence"), world) {
+            let id = occurrence_id(s, Some(named), cmd)?;
+            let later = |path: &Vec<u64>| path.last() == Some(&id) && !joints::origin_anchor(&s.doc, path).1.is_empty();
+            if let Some(path) = placement_at(s, world).filter(later) {
+                let on_part = in_first_placement(s, v, &path, cmd)?;
+                return origin_on_part(s, &on_part, cmd, allow_opposite_circle_axis);
+            }
+        }
+        return origin_on_part(s, v, cmd, allow_opposite_circle_axis);
+    };
     let (occurrence, inside) = joints::origin_anchor(&s.doc, &path);
     // Validate and resolve any `snap` on a between-faces origin whose placement is a repeated
     // sub-assembly copy before projecting points into the part's first placement.
