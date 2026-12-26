@@ -92,9 +92,8 @@ peg with its base at (100, 20, 0).
   top face, from Z 4 to 10 mm.
 - A **rigid joint** between the peg and the hole keeps the peg in the hole when the plate moves.
 
-The Move/Copy and Align positions were measured in 0.71.0 by the reporter of the request for this
-section; the joint case has not been tried yet. Components can also be placed from the Assemble
-Mode tab: see **Align on the Assemble Mode tab** in [Components and joints](assemblies.md).
+Components can also be placed from the Assemble Mode tab: see **Align on the Assemble Mode tab** in
+[Components and joints](assemblies.md).
 
 **Identification Color** lets you mark machining steps. Right-click the stock body in the
 Browser and choose **Identification Color** to make it grey. On the timeline or in the Browser,
